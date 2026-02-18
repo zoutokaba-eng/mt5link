@@ -1,0 +1,18 @@
+{
+  "event_time": "2026-02-19T00:05:00.123Z",
+  "symbol": "USDJPY",
+  "best_bid_price": 150.125,
+  "best_ask_price": 150.128,
+  "best_bid_volume": 10.5,
+  "best_ask_volume": 9.2,
+  "bid_levels": [
+    {"price": 150.125, "volume": 10.5},
+    {"price": 150.120, "volume": 15.3},
+    {"price": 150.115, "volume": 20.1}
+  ],
+  "ask_levels": [
+    {"price": 150.128, "volume": 9.2},
+    {"price": 150.130, "volume": 12.8},
+    {"price": 150.135, "volume": 18.5}
+  ]
+}

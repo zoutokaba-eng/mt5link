@@ -1,0 +1,121 @@
+# Athena プログラムとDBテーブル対応表
+
+生成日時: 2026年2月18日
+
+## 1. マネージャー・監視系
+
+| プログラム | DB テーブル/カラム | 用途 |
+|-----------|-------------------|------|
+| tools/manager.py | public.components_registry (id, name, command_text, enabled, priority) | コンポーネント起動・監視 |
+| tools/micro_manager.py | public.components_registry | 軽量版マネージャー |
+| collect/guardian_heartbeat.py | public.guardian_heartbeat (timestamp, component_name, status) | ハートビート記録 |
+| tools/check/guardian_schema_check.py | information_schema.tables, information_schema.columns | スキーマ検証 |
+
+## 2. データ収集系
+
+| プログラム | DB テーブル/カラム | 用途 |
+|-----------|-------------------|------|
+| collect/ticks_ingestor_pg_v2.py.real.py | public.ticks (timestamp, symbol, bid, ask, spread) | OANDAティックデータ取込 |
+| collect/market_index_probe.py | public.market_indices (timestamp, symbol, value, change_pct) | 市場指数データ取込 |
+| collect/news_agent.py | public.news (timestamp, source, headline, content, sentiment) | ニュース取込 |
+| collect/econ_events_agent.py | public.econ_events (timestamp, event_name, actual, forecast, previous) | 経済イベント取込 |
+| collect/positions_probe.py | public.positions_snapshot (timestamp, position_id, units, unrealized_pl) | ポジション状態スナップショット |
+| tools/check/check_vix.py | public.vix_snapshot (timestamp, vix_value) | VIX指数取込 |
+| tools/check/vix_to_snapshot.py | public.vix_snapshot | VIXスナップショット書込 |
+
+## 3. エントリー判定・実行系
+
+| プログラム | DB テーブル/カラム | 用途 |
+|-----------|-------------------|------|
+| athena_runner.py | public.intents (intent_key, action, symbol, side, units, consumed, timestamp) | メインエントリーループ |
+| entry/entry_threshold_agent_v1.py | public.intents, public.ticks, public.threshold_params | エントリー判定 |
+| entry/delta_port_exporter_v1.py | public.intents, public.delta_signals (symbol, side, score, timestamp) | デルタポート信号生成 |
+| entry/intent_writer_entry.py | public.intents (intent_key, src, reason, conf) | インテント書込 |
+| entry/planner_v1.py | public.intents, public.positions | エントリープラン生成 |
+| delta_port.py | public.delta_signals, public.ticks | デルタポート計算 |
+
+## 4. クローズ判定・実行系
+
+| プログラム | DB テーブル/カラム | 用途 |
+|-----------|-------------------|------|
+| close_agent.py | public.positions, public.close_intents (intent_key, position_id, reason) | クローズ判定 |
+| entry/close_threshold_agent_v1.py | public.close_intents, public.positions, public.threshold_params | クローズしきい値判定 |
+| entry/close_intent_writer.py | public.close_intents (intent_key, position_id, reason, timestamp) | クローズインテント書込 |
+| close/close_event_executor_v2.py | public.close_intents (consumed), public.positions | クローズ実行 |
+| tools/check/closed_trades_writer.py | public.closed_trades (trade_id, open_time, close_time, pnl, reason) | クローズ済トレード記録 |
+
+## 5. 分析・学習系
+
+| プログラム | DB テーブル/カラム | 用途 |
+|-----------|-------------------|------|
+| analyze/score_writer.py | public.scores (timestamp, intent_key, score_type, value) | スコア記録 |
+| analyze/score_reflector_v1.py | public.scores, public.intents | スコア反映 |
+| analyze/analysis_writer.py | public.analysis_results (timestamp, metric_name, value) | 分析結果記録 |
+| analyze/tf_cnn1d_infer_agent.py | public.predictions (timestamp, symbol, pred_value, model_version) | ML推論結果記録 |
+| learn/q2_sampler.py | public.ticks, public.intents | Q2サンプリング |
+| learn/q2_labeler.py | public.q2_labels (sample_id, label, timestamp) | Q2ラベリング |
+| learn/kpi_watch_loop.py | public.kpi_metrics (timestamp, metric_name, value) | KPI監視ループ |
+
+## 6. しきい値・パラメータ管理系
+
+| プログラム | DB テーブル/カラム | 用途 |
+|-----------|-------------------|------|
+| hermes/threshold_snapshot_writer.py | public.threshold_params (param_name, value, updated_at) | しきい値スナップショット |
+
+## 7. ユーティリティ・チェック系
+
+| プログラム | DB テーブル/カラム | 用途 |
+|-----------|-------------------|------|
+| tools/db_probe.py | 全テーブル | DB接続確認 |
+| tools/check/db_quickcheck.py | 全テーブル | DB健全性チェック |
+| tools/check/chroma_healthcheck.py | (外部 Chroma DB) | Chroma接続確認 |
+| tools/check/fmp_healthcheck.py | (外部 FMP API) | FMP API接続確認 |
+| tools/check/check_econ_events.py | public.econ_events | 経済イベント確認 |
+| tools/check/events_cli.py | public.econ_events | イベントCLI |
+
+## 8. コア・共通モジュール
+
+| プログラム | DB テーブル/カラム | 用途 |
+|-----------|-------------------|------|
+| core/db.py | (全テーブルアクセス基盤) | DB接続プール管理 |
+| core/pg_io.py | (全テーブルI/O) | PostgreSQL I/Oヘルパー |
+| core/env_boot.py | N/A | 環境変数ロード |
+| common/env_oanda.py | N/A | OANDA環境変数管理 |
+
+## 主要DBテーブル一覧
+
+### データ収集系
+- **public.ticks** - ティックデータ (timestamp, symbol, bid, ask, spread)
+- **public.market_indices** - 市場指数 (timestamp, symbol, value, change_pct)
+- **public.news** - ニュース (timestamp, source, headline, content, sentiment)
+- **public.econ_events** - 経済イベント (timestamp, event_name, actual, forecast, previous)
+- **public.vix_snapshot** - VIX指数 (timestamp, vix_value)
+- **public.positions_snapshot** - ポジションスナップショット
+
+### シグナル・判定系
+- **public.delta_signals** - デルタポート信号 (symbol, side, score, timestamp)
+- **public.intents** - エントリーインテント (intent_key, action, symbol, side, units, consumed, src, reason, conf)
+- **public.close_intents** - クローズインテント (intent_key, position_id, reason, consumed)
+
+### 実行・結果系
+- **public.positions** - オープンポジション (position_id, symbol, side, units, open_price, unrealized_pl)
+- **public.closed_trades** - クローズ済トレード (trade_id, open_time, close_time, pnl, reason)
+
+### 分析・学習系
+- **public.scores** - スコア記録 (timestamp, intent_key, score_type, value)
+- **public.predictions** - ML推論結果 (timestamp, symbol, pred_value, model_version)
+- **public.q2_labels** - Q2ラベル (sample_id, label)
+- **public.analysis_results** - 分析結果
+- **public.kpi_metrics** - KPI指標
+
+### システム管理系
+- **public.components_registry** - コンポーネント登録 (id, name, command_text, enabled, priority)
+- **public.guardian_heartbeat** - ハートビート (timestamp, component_name, status)
+- **public.threshold_params** - しきい値パラメータ (param_name, value, updated_at)
+
+---
+
+**注記:**
+1. 一部のプログラムは複数テーブルにアクセスします
+2. カラム情報は主要なもののみ記載（実際にはより多くのカラムが存在）
+3. 詳細なスキーマは `tools/check/guardian_schema_check.py` で確認可能
